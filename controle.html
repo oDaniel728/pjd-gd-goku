@@ -6,7 +6,7 @@
     <title>Controle Nintendo</title>
     <style>
         body {
-            background: #222;
+            background: #ffffff;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -125,7 +125,7 @@
         body {
             margin: 0;
             height: 100vh;
-            background: radial-gradient(circle at center, #111 0%, #000 80%);
+            background: radial-gradient(circle at center, #ffffff 0%, #b1b1b1 80%);
             display: flex;
             justify-content: center;
             align-items: center;
@@ -267,97 +267,186 @@
 
     <script>
         // @ts-check
+        // Ativa checagem de tipos no VSCode quando usamos JavaScript com JSDoc.
 
+        /**
+         * Caminho do arquivo de áudio do golpe.
+         * @type {string}
+         */
         const KAMEHAMEHA_SOUND = "./kame.ogg";
 
-        const energy =  /** @type {HTMLDivElement} */ (document.getElementById("energy"));
+        /**
+         * Referência ao elemento visual da esfera de energia.
+         * Forçamos o tipo para HTMLDivElement para ter autocomplete e segurança de tipos.
+         * @type {HTMLDivElement}
+         */
+        const energy = /** @type {HTMLDivElement} */ (
+            document.getElementById("energy")
+        );
+
+        /**
+         * Instância de áudio responsável por tocar o som do golpe.
+         * @type {HTMLAudioElement}
+         */
         const audio = new Audio(KAMEHAMEHA_SOUND);
 
         /**
-         * @typedef {string | "a" | "b" | "x" | "y" | "enter" | "shift" | "arrowup" | "arrowdown" | "arrowleft" | "arrowright"} KeyBind
+         * Representa todas as teclas válidas para o sistema.
+         * O union type restringe valores possíveis.
+         * 
+         * @typedef {"a" | "b" | "x" | "y" | "enter" | "shift" | 
+         *           "arrowup" | "arrowdown" | "arrowleft" | "arrowright"} KeyBind
          */
-        const teclasAceitas = /** @type {Set<KeyBind>} */ (new Set(
-            ["a", "b", "x", "y", "enter", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright"]
-        ));
-        const teclasApertadas = /** @type {Set<KeyBind>} */(new Set());
-        
+
+        /**
+         * Conjunto de teclas aceitas pelo sistema.
+         * Utilizamos Set para acesso O(1) na verificação.
+         * @type {Set<KeyBind>}
+         */
+        const teclasAceitas = new Set([
+            "a",
+            "b",
+            "x",
+            "y",
+            "enter",
+            "shift",
+            "arrowup",
+            "arrowdown",
+            "arrowleft",
+            "arrowright"
+        ]);
+
+        /**
+         * Conjunto dinâmico contendo apenas as teclas atualmente pressionadas.
+         * Esse padrão permite detectar combinações simultâneas.
+         * @type {Set<KeyBind>}
+         */
+        const teclasApertadas = new Set();
+
+        /**
+         * Estado global da sessão de jogo.
+         * 
+         * podeKamehameha:
+         *     Indica se o jogador pode iniciar um novo golpe.
+         * 
+         * pressingKamehameha:
+         *     Indica se a tecla responsável por carregar o golpe está pressionada.
+         */
         const Session = {
+            /** @type {boolean} */
             podeKamehameha: true,
-            pressingKamehameha: false,
+
+            /** @type {boolean} */
+            pressingKamehameha: false
         };
-        const loop = () => 
-        { 
-            Session.pressingKamehameha = teclasApertadas.has("x")
-            if (Session.pressingKamehameha && teclasApertadas.has("arrowright") && Session.podeKamehameha)
-            {   
-                Session.podeKamehameha = false
-                startKamehameha()
-                console.log("kamehameha");
+
+        /**
+         * Loop principal do jogo.
+         * Executado aproximadamente 30 vezes por segundo.
+         * 
+         * Responsável por:
+         *  - Atualizar estados derivados (ex: pressionando X)
+         *  - Detectar combinações de teclas
+         *  - Controlar transições do golpe
+         */
+        const loop = () => {
+
+            // Atualiza flag indicando se a tecla X está pressionada.
+            Session.pressingKamehameha = teclasApertadas.has("x");
+
+            /**
+             * Condição para iniciar o carregamento do golpe:
+             * 
+             * - X está pressionado
+             * - Seta direita está pressionada
+             * - O golpe está liberado para uso
+             */
+            if (
+                Session.pressingKamehameha &&
+                teclasApertadas.has("arrowright") &&
+                Session.podeKamehameha
+            ) {
+                Session.podeKamehameha = false;
+                startKamehameha();
             }
+
+            /**
+             * Condição para disparar:
+             * 
+             * Se o jogador já iniciou o carregamento
+             * e soltou a tecla X.
+             */
             if (!Session.podeKamehameha && !Session.pressingKamehameha) {
-                shootEnergy()
+                shootEnergy();
             }
-        }
+        };
 
-        function startKamehameha()
-        {
+        /**
+         * Inicia a animação de carregamento do Kamehameha.
+         * 
+         * Processo:
+         *  1. Reseta transformações anteriores
+         *  2. Torna esfera visível
+         *  3. Escala gradualmente
+         *  4. Toca áudio sincronizado
+         */
+        function startKamehameha() {
 
-
+            // Remove transições anteriores para reset imediato
             energy.style.transition = "none";
             energy.style.transform = "scale(1)";
             energy.style.opacity = "0";
 
-            setTimeout(() =>
-            {
+            // Pequeno delay para forçar reflow e permitir nova animação
+            setTimeout(() => {
 
-
+                // Torna visível
                 energy.style.opacity = "1";
+
+                // Define transição suave de escala
                 energy.style.transition = "transform 4s ease-in-out";
                 energy.style.transform = "scale(6)";
 
-
+                // Reinicia áudio do início
                 audio.currentTime = 0;
                 audio.play();
-
-
-                // setTimeout(() =>
-                // {
-                //     shootEnergy();
-                // }, 7000);
 
             }, 50);
         }
 
-        function shootEnergy()
-        {
+        /**
+         * Dispara a energia horizontalmente.
+         * 
+         * Processo:
+         *  1. Aplica classe de disparo
+         *  2. Move no eixo X
+         *  3. Após 1 segundo, reseta estado
+         */
+        function shootEnergy() {
+
             energy.classList.add("shoot");
             energy.style.transition = "transform 1s linear";
             energy.style.transform = "translateX(600px) scale(6)";
 
-            setTimeout(() =>
-            {
+            setTimeout(() => {
+
+                // Oculta novamente
                 energy.style.opacity = "0";
+
+                // Remove classe de disparo
                 energy.classList.remove("shoot");
-                Session.podeKamehameha = true
+
+                // Libera novo uso do golpe
+                Session.podeKamehameha = true;
+
             }, 1000);
         }
 
-        const display = /** @type {HTMLDivElement} */ (document.getElementById("display"));
-
-        function mostrar(mensagem)
-        {
-            display.innerText = mensagem;
-        }
-
-        function acao(botao)
-        {
-            teclasApertadas.add(botao);
-        }
-        function acaoSoltar(botao) 
-        {
-            teclasApertadas.delete(botao);
-        }
-
+        /**
+         * Eventos de clique dos botões visuais do controle.
+         * Apenas chamam uma função externa "acao".
+         * (Não definida neste trecho.)
+         */
         // @ts-ignore
         document.getElementById("A").onclick = () => acao("A");
         // @ts-ignore
@@ -371,24 +460,43 @@
         // @ts-ignore
         document.getElementById("select").onclick = () => acao("SELECT");
 
-        document.addEventListener("keydown", function (e)
-        {
-            const tecla = e.key.toLowerCase()
-            if (teclasAceitas.has(tecla))
-            {
-                teclasApertadas.add(tecla);
+        /**
+         * Listener de tecla pressionada.
+         * 
+         * - Converte para lowercase para normalização.
+         * - Se for tecla válida, adiciona ao Set.
+         */
+        document.addEventListener("keydown", (e) => {
+
+            const tecla = e.key.toLowerCase();
+
+            if (teclasAceitas.has(/** @type {KeyBind} */ (tecla))) {
+                teclasApertadas.add(/** @type {KeyBind} */ (tecla));
             }
         });
-        document.addEventListener("keyup", function (e) 
-        {
-            const tecla = e.key.toLowerCase()
-            if (teclasAceitas.has(tecla))
-            {
-                teclasApertadas.delete(tecla)
-            }
-        })
 
-        setInterval(loop, 1000/30)
+        /**
+         * Listener de tecla solta.
+         * 
+         * Remove do Set, garantindo que o estado
+         * sempre reflita apenas teclas ativas.
+         */
+        document.addEventListener("keyup", (e) => {
+
+            const tecla = e.key.toLowerCase();
+
+            if (teclasAceitas.has(/** @type {KeyBind} */ (tecla))) {
+                teclasApertadas.delete(/** @type {KeyBind} */ (tecla));
+            }
+        });
+
+        /**
+         * Inicia loop principal.
+         * 
+         * 1000/30 ≈ 33ms
+         * Aproximadamente 30 FPS.
+         */
+        setInterval(loop, 1000 / 30);
     </script>
 
 </body>
